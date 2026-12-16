@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TransitBraid · 双凌星观测台</title>
+    <style>
+      /* design.css */
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="shell">
+        <div class="brand">
+          <svg
+            width="38"
+            height="38"
+            viewBox="0 0 40 40"
+            fill="none"
+            stroke="currentColor"
+          >
+            <circle cx="20" cy="20" r="11" stroke-width="2" />
+            <ellipse
+              cx="20"
+              cy="20"
+              rx="20"
+              ry="7"
+              transform="rotate(-38 20 20)"
+              stroke-width="2"
+            />
+            <circle
+              cx="31"
+              cy="12"
+              r="4"
+              fill="#ffd083"
+              stroke="#192642"
+              stroke-width="1.5"
+            /></svg
+          >TransitBraid
+        </div>
+        <nav>
+          <button id="help">读图指南</button
+          ><button id="example">载入示例</button
+          ><button class="light" id="edit">编辑观测窗口</button>
+        </nav>
+      </div>
+    </header>
+    <main class="shell">
+      <div class="heading">
+        <div>
+          <div class="micro" id="code"></div>
+          <h1>双凌星观测台</h1>
+        </div>
+        <div class="budget">
+          <span>可用观测次数</span>
+          <div id="limits">
+            <button>1</button><button>2</button><button>3</button
+            ><button>4</button>
+          </div>
+        </div>
+      </div>
+      <div class="metrics">
+        <div class="target">
+          <canvas
+            id="star"
+            width="430"
+            height="240"
+            aria-label="示意图，恒星与凌星行星"
+          ></canvas>
+          <div>
+            <span id="gapLabel">两次凌星间隔</span><strong id="gap"></strong
+            ><small id="unc"></small>
+          </div>
+        </div>
+        <div>
+          <span>剩余候选周数</span><strong id="now"></strong
+          ><small id="grid"></small>
+        </div>
+        <div>
+          <span>提前排定 · 最坏剩余</span><strong id="pre"></strong
+          ><small id="fixed"></small>
+        </div>
+        <div class="focus">
+          <span>逐步决策 · 最坏剩余</span><strong id="best"></strong
+          ><small id="note"></small>
+        </div>
+      </div>
+      <div class="board">
+        <section class="matrix">
+          <div class="row">
+            <h2>候选周数 × 观测窗口</h2>
+            <button id="csv">导出矩阵 ↓</button>
+          </div>
+          <div id="scroll">
+            <table id="table" aria-label="按周数和窗口排列的检测结果"></table>
+          </div>
+          <div class="legend">
+            <span><i class="yes"></i>全部命中</span
+            ><span><i class="maybe"></i>部分命中</span
+            ><span><i class="no"></i>全部落空</span>
+          </div>
+          <div class="read" id="read"></div>
+        </section>
+        <aside>
+          <div class="row">
+            <h2>下一次观测</h2>
+            <span id="left"></span>
+          </div>
+          <div class="rec">
+            <div class="row">
+              <div id="slot"></div>
+              <span id="half"></span>
+            </div>
+            <div id="center"></div>
+            <div id="suggestion"></div>
+          </div>
+          <h3>模拟观测结果</h3>
+          <button class="answer" id="yes">
+            <i class="yes"></i>检测到凌星<span></span>
+          </button>
+          <button class="answer" id="no">
+            <i class="no"></i>确认未检测到<span></span>
+          </button>
+          <button class="answer" id="lost">
+            云遮挡，无法判断<span></span>
+          </button>
+          <div class="row log">
+            <h3>观测记录</h3>
+            <button id="undo">撤回一步 ↶</button>
+          </div>
+          <div id="history"></div>
+          <button class="light" id="export">保存决策树 JSON ↓</button>
+        </aside>
+      </div>
+      <footer>
+        <span id="credit"></span
+        ><span>离散时间模型 · 未计算观测地点、天气或实际探测能力</span>
+      </footer>
+    </main>
+    <dialog id="info">
+      <form method="dialog"><button aria-label="关闭">×</button></form>
+      <h2>两次凌星，多个可能的周期</h2>
+      <p>
+        如果两次凌星之间经过了 N 个完整轨道周期，那么周期等于两次时刻之差除以
+        N。表格每行代表一种
+        N，标注的是按名义时刻算出的周期。每一列都是一次可以选择的后续观测。
+      </p>
+      <p>
+        每次初始时刻都可以独立偏移，按整分钟取值。同一对偏移贯穿所有观测。若至少一个预测凌星中心落在指定的闭区间内，记为命中。点击矩阵的格子查看有多少组时刻能命中。
+      </p>
+      <p>
+        提前排定会选出一套固定窗口。逐步决策允许在看到结果后更改后续选择。两种都尽量减少最坏情况下剩余的候选周数。若打平，再比较所有网格点等权时的平均剩余数。数量不代表天体的真实概率。
+      </p>
+      <p>
+        落空只有在窗口内本可可靠检测到凌星中心时才有排除意义。云遮挡会消耗一次机会，保留所有候选并重新规划。表中的最坏结果假设未来每次都可判读。
+      </p>
+      <p>
+        示例仅取自 Hawthorn 等人论文附表 A2 中 TIC 1504460
+        的两次时刻。周数范围、误差、可用时段与结果均为教学假设，不代表该目标的最新状态。
+      </p>
+      <a
+        href="https://arxiv.org/pdf/2310.17268#page=15"
+        target="_blank"
+        rel="noopener"
+        >查看原始时刻 · 表 A2 ↗</a
+      >
+    </dialog>
+    <dialog id="settings">
+      <form method="dialog"><button aria-label="关闭">×</button></form>
+      <h2>观测输入</h2>
+      <p>
+        所有时刻统一用同一连续时间尺度的天数，最多五位小数。可输入相对天数。修改后会重置模拟结果。
+      </p>
+      <div class="inputs">
+        <label>首次中心时刻<input id="a" type="number" step="0.00001" /></label
+        ><label
+          >第二次中心时刻<input id="b" type="number" step="0.00001" /></label
+        ><label>最少周数<input type="number" id="n0" /></label
+        ><label>最多周数<input type="number" id="n1" /></label
+        ><label>各自误差 ± 分钟<input type="number" id="uncertain" /></label>
+      </div>
+      <div class="row">
+        <h3>中心时刻，半宽（分钟）</h3>
+        <button id="auto">生成练习窗口</button>
+      </div>
+      <textarea
+        id="slots"
+        spellcheck="false"
+        aria-label="中心时刻与半宽，每行一组"
+      ></textarea>
+      <p id="problem" role="alert"></p>
+      <button id="apply" class="light">重新计算</button>
+    </dialog>
+    <script>
+      /* core.js */
+    </script>
+    <script>
+      /* app.js */
+    </script>
+  </body>
+</html>
